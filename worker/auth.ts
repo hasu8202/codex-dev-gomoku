@@ -55,7 +55,6 @@ export async function hasPassed(request: Request, env: Env): Promise<boolean> {
 const WINDOW = 10 * 60 * 1000;
 const LIMIT = 10;
 
-/** 接続元ごとに10分10回まで。数えたうえで、上限以内なら true */
 /** key の回数を10分の枠で1つ数え、limit 以内なら true(gate_attempts 表を共用) */
 export async function hit(db: D1Database, key: string, limit: number): Promise<boolean> {
   const now = Date.now();
@@ -72,10 +71,25 @@ export async function hit(db: D1Database, key: string, limit: number): Promise<b
   return (row?.count ?? 0) <= limit;
 }
 
-/** 合言葉の試行: 接続元ごとに10分10回、全体で10分100回まで(総当たり対策) */
+const GLOBAL_KEY = "gate-fail:*";
+const GLOBAL_LIMIT = LIMIT * 10;
+
+/** 合言葉の試行(1): 接続元ごとに10分10回まで。全体の失敗回数が上限に達していても止める */
 export async function countAttempt(db: D1Database, ip: string): Promise<boolean> {
-  const [own, all] = await Promise.all([hit(db, `gate:${ip}`, LIMIT), hit(db, "gate:*", LIMIT * 10)]);
-  return own && all;
+  if (!(await hit(db, `gate:${ip}`, LIMIT))) return false;
+  const row = await db
+    .prepare("SELECT count FROM gate_attempts WHERE ip = ? AND window_start >= ?")
+    .bind(GLOBAL_KEY, Date.now() - WINDOW)
+    .first<{ count: number }>();
+  return (row?.count ?? 0) < GLOBAL_LIMIT;
+}
+
+/**
+ * 合言葉の試行(2): 間違えたときだけ全体の失敗回数を数える(10分100回まで)。
+ * 接続元ごとの制限を通った試行だけが数えられるので、1か所からの連打で全員が締め出されることはない
+ */
+export async function countFailure(db: D1Database): Promise<void> {
+  await hit(db, GLOBAL_KEY, GLOBAL_LIMIT);
 }
 
 export const clientIp = (request: Request, env: Env) =>
