@@ -12,7 +12,7 @@
 - 画面: Vite + React + TypeScript(`src/`)。サーバー: Cloudflare Workers(`worker/`)+ D1(`migrations/`)+ Durable Objects(`worker/room.ts`、オンライン対局の部屋)。`@cloudflare/vite-plugin` で1つの開発サーバーにまとまる。
 - 共通ロジック(勝敗判定・Elo レート・ユウタ判定・通信の型)は `shared/`。画面とサーバーの両方が使うので、ここを変えたらテストを足す。
 - 友達限定: 合言葉(secret `GATE_PASSPHRASE`)を通ると、署名付き Cookie(secret `SESSION_SECRET`、30日)が付く。`/api/*` と WebSocket はすべてこれを要求。画面のファイル自体は誰でも取得できる(データは無い)。
-- 回数制限(`gate_attempts` 表を共用、10分枠): 合言葉は接続元ごと10回+全体の「間違い」100回(全体の数は接続元の制限を通った失敗だけ数えるので、1か所の連打で全員は締め出されない。Cookie 済みの人は影響なし)、同じ端末の対局記録は接続元ごと20回。IPv6 は /64 にまとめて数える(`shared/net.ts`)。投了は6手目以降だけ記録する(`MIN_RESIGN_MOVES`)
+- 回数制限(`gate_attempts` 表を共用、10分枠): 合言葉は接続元ごと10回+全体の「間違い」100回(全体の枠は接続元の制限を通った試行が1つの SQL で確保し、正解なら返す。1か所の連打で全員は締め出されず、同時送信でも上限を越えない、1か所の連打で全員は締め出されない。Cookie 済みの人は影響なし)、同じ端末の対局記録は接続元ごと20回。IPv6 は /64 にまとめて数える(`shared/net.ts`)。投了は6手目以降だけ記録する(`MIN_RESIGN_MOVES`)
 - 対局結果はサーバーが手順を再生して確かめてから記録する(同じ端末: `POST /api/matches`、オンライン: 部屋の Durable Object が直接 D1 へ)。
 - ユウタ演出: `shared/yuta.ts` の `isYuta` が真の名前の手番だけ `<html data-abyss="on">` になり、`src/components/Abyss.tsx`(深海の canvas)と `Kajika.tsx`(自作SVGのニュウドウカジカ)が出る。色は `src/styles.css` の `:root[data-abyss="on"]`。
 - 公開先(予定): `gomoku.hasu-labs.com`(Cloudflare の hasu-labs.com と同じアカウント、`wrangler.jsonc` の routes に custom_domain を足す)。hasu-labs.com 本体(静的サイト)とは別。

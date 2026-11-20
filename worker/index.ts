@@ -1,5 +1,5 @@
 // API の入口。画面(静的ファイル)は Workers の静的アセットが返し、/api/* だけがここに来る
-import { clientIp, countAttempt, countFailure, hasPassed, hit, issueCookie, passphraseMatches } from "./auth";
+import { clientIp, countAttempt, hasPassed, hit, issueCookie, passphraseMatches, refundAttempt } from "./auth";
 import { cleanName, createPlayer, getPlayer, HttpError, listPlayers, recordMatch } from "./db";
 
 export { Room } from "./room";
@@ -48,10 +48,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!(await countAttempt(env.DB, clientIp(request, env))))
       throw new HttpError(429, "試行回数が多すぎます。10分ほど待ってから入力してください");
     const { passphrase } = await body(request);
-    if (typeof passphrase !== "string" || passphrase.length > 200 || !(await passphraseMatches(passphrase, env.GATE_PASSPHRASE))) {
-      await countFailure(env.DB);
+    if (typeof passphrase !== "string" || passphrase.length > 200 || !(await passphraseMatches(passphrase, env.GATE_PASSPHRASE)))
       throw new HttpError(401, "合言葉が違います");
-    }
+    await refundAttempt(env.DB);
     return json({ passed: true }, { headers: { "set-cookie": await issueCookie(env, url.protocol === "https:") } });
   }
 
