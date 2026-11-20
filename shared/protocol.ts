@@ -71,7 +71,9 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: "state"; state: RoomState; you: Color | "both" | "spectator"; now: number }
   | { t: "error"; message: string }
-  | { t: "closed"; message: string };
+  | { t: "closed"; message: string }
+  /** 席に座ったときだけ: 座り直しに使う鍵 */
+  | { t: "seat"; token: string };
 
 /** ロビー(待機中・対局中の一覧)に載せる部屋の要約 */
 export type RoomSummary = {

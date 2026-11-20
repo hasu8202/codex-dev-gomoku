@@ -10,21 +10,26 @@ function socketUrl(path: string) {
   return `${proto}//${location.host}${path}`;
 }
 
-/** 共通: つなぎ直しと生存確認。onMessage が true を返したら、それ以上つなぎ直さない */
-function useSocket(url: string | null, onMessage: (data: string) => boolean | void) {
+/**
+ * 共通: つなぎ直しと生存確認。onMessage が true を返したら、それ以上つなぎ直さない。
+ * makeUrl はつなぐたびに呼ぶ(席の鍵など、途中で増える値を入れるため)。key が変わるとつなぎ直す
+ */
+function useSocket(key: string | null, makeUrl: () => string, onMessage: (data: string) => boolean | void) {
   const [status, setStatus] = useState<Status>("connecting");
   const wsRef = useRef<WebSocket | null>(null);
   const handler = useRef(onMessage);
   handler.current = onMessage;
+  const urlRef = useRef(makeUrl);
+  urlRef.current = makeUrl;
 
   useEffect(() => {
-    if (!url) return;
+    if (!key) return;
     let stopped = false;
     let retry = 0;
     let timer: ReturnType<typeof setTimeout>;
     const connect = () => {
       setStatus("connecting");
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(urlRef.current());
       wsRef.current = ws;
       ws.onopen = () => {
         retry = 0;
@@ -50,7 +55,7 @@ function useSocket(url: string | null, onMessage: (data: string) => boolean | vo
       clearInterval(ping);
       wsRef.current?.close();
     };
-  }, [url]);
+  }, [key]);
 
   const send = (m: unknown) => {
     const ws = wsRef.current;
@@ -59,6 +64,26 @@ function useSocket(url: string | null, onMessage: (data: string) => boolean | vo
     return true;
   };
   return { status, send };
+}
+
+// オンラインの席の鍵(部屋コードごと)。この端末で座った席にだけ戻れる
+const SEATS = "gomoku.seats";
+function seatMap(): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEATS) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+const seatToken = (code: string): string | null => seatMap()[code] ?? null;
+function saveSeatToken(code: string, token: string) {
+  try {
+    const entries = Object.entries(seatMap()).filter(([c]) => c !== code).slice(-19);
+    localStorage.setItem(SEATS, JSON.stringify(Object.fromEntries([...entries, [code, token]])));
+  } catch {
+    // 保存できなければ、再読み込みしたときに席へ戻れないだけ
+  }
 }
 
 export type Join = { role: "control"; token: string } | { role: "play"; playerId: string } | { role: "watch" };
@@ -87,11 +112,19 @@ export function useRoom(code: string, join: Join): RoomView {
   const q = new URLSearchParams({ role: join.role });
   if (join.role === "control") q.set("token", join.token);
   if (join.role === "play") q.set("player", join.playerId);
-  const url = socketUrl(`/api/rooms/${encodeURIComponent(code)}/ws?${q}`);
+  const key = `/api/rooms/${encodeURIComponent(code)}/ws?${q}`;
 
-  const { status, send } = useSocket(url, (data) => {
+  // 席の鍵はつなぐたびに読み直す(最初の接続で受け取り、つなぎ直しで使う)
+  const makeUrl = () => {
+    const seat = join.role === "play" ? seatToken(code) : null;
+    return socketUrl(seat ? `${key}&seat=${encodeURIComponent(seat)}` : key);
+  };
+
+  const { status, send } = useSocket(key, makeUrl, (data) => {
     const msg = JSON.parse(data) as ServerMsg;
-    if (msg.t === "state") {
+    if (msg.t === "seat") {
+      saveSeatToken(code, msg.token);
+    } else if (msg.t === "state") {
       setState(msg.state);
       setYou(msg.you);
       setOffset(msg.now - Date.now());
@@ -111,7 +144,7 @@ export function useRoom(code: string, join: Join): RoomView {
 
 export function useLobby(enabled = true): { waiting: RoomSummary[]; games: RoomSummary[]; status: Status } {
   const [lists, setLists] = useState<{ waiting: RoomSummary[]; games: RoomSummary[] }>({ waiting: [], games: [] });
-  const { status } = useSocket(enabled ? socketUrl("/api/lobby/ws") : null, (data) => {
+  const { status } = useSocket(enabled ? "lobby" : null, () => socketUrl("/api/lobby/ws"), (data) => {
     const msg = JSON.parse(data) as LobbyMsg;
     if (msg.t === "lobby") setLists({ waiting: msg.waiting, games: msg.games });
   });

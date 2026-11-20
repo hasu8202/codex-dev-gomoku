@@ -9,7 +9,8 @@ import { recordMatch } from "./db";
 
 type Attachment = ({ role: "play"; playerId: string } | { role: "control" } | { role: "watch" }) & { since?: number };
 const STALE_SOCKET_MS = 150 * 1000;
-type Meta = { token: string | null; ip: string; idleAt: number };
+/** token: 同じ端末の対局を操作する鍵 / seats: オンラインの席ごとの鍵(座った画面だけが持つ。他人のなりすましを防ぐ) */
+type Meta = { token: string | null; ip: string; idleAt: number; seats?: Partial<Record<Color, string>> };
 
 const IDLE_MS = 24 * 60 * 60 * 1000; // 最後の操作から24時間で部屋を片付ける
 /** 切断した人がこの時間戻らなければ、記録せずに中止 */
@@ -106,6 +107,7 @@ export class Room extends DurableObject<Env> {
     if (!state || !meta) return this.reject("その部屋は見つかりません");
     const role = request.headers.get("x-role");
     let attachment: Attachment;
+    let issued: string | null = null;
 
     if (role === "watch") {
       attachment = { role: "watch" };
@@ -121,11 +123,20 @@ export class Room extends DurableObject<Env> {
       if (state.mode !== "online") return this.reject("この部屋には座れません");
       const seat = JSON.parse(request.headers.get("x-player") ?? "null") as Seat | null;
       if (!seat) return this.reject("アカウントが見つかりません");
-      if (state.black?.id !== seat.id && state.white?.id !== seat.id) {
+      const mine: Color | null = state.black?.id === seat.id ? "black" : state.white?.id === seat.id ? "white" : null;
+      if (mine) {
+        // 座り直しは、その席の鍵を持つ画面だけ
+        const want = meta.seats?.[mine];
+        if (!want || request.headers.get("x-seat") !== want)
+          return this.reject("この席には別の画面から入っています。観戦はできます");
+      } else {
         if (state.status === "aborted") return this.reject(state.abortReason ?? "この部屋は閉じられました");
         if (state.status !== "waiting") return this.reject("先に別の人が対戦を始めました。観戦はできます");
-        if (!state.black) state.black = seat;
-        else state.white = seat;
+        const color: Color = state.black ? "white" : "black";
+        state[color] = seat;
+        issued = randomToken();
+        meta.seats = { ...meta.seats, [color]: issued };
+        await this.ctx.storage.put("meta", meta);
         if (state.black && state.white) this.start(state);
       }
       attachment = { role: "play", playerId: seat.id };
@@ -136,6 +147,7 @@ export class Room extends DurableObject<Env> {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ ...attachment, since: Date.now() });
+    if (issued) server.send(JSON.stringify({ t: "seat", token: issued } satisfies ServerMsg));
     await this.presenceChanged(state);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -321,6 +333,9 @@ export class Room extends DurableObject<Env> {
       if (state.rematch.length === 2) {
         // 先手と後手を入れ替えて、もう一局
         [state.black, state.white] = [state.white, state.black];
+        const meta = (await this.loadMeta())!;
+        meta.seats = { black: meta.seats?.white, white: meta.seats?.black };
+        await this.ctx.storage.put("meta", meta);
         this.start(state);
         // 入れ替えた直後にどちらかが切れていれば、時計を止める
         return this.presenceChanged(state);

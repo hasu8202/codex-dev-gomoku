@@ -159,6 +159,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const player = await getPlayer(env.DB, url.searchParams.get("player") ?? "");
       if (!player) throw new HttpError(404, "アカウントが見つかりません");
       headers.set("x-player", JSON.stringify({ id: player.id, name: player.name, rating: player.rating }));
+      headers.set("x-seat", url.searchParams.get("seat") ?? "");
     } else if (role === "control") {
       headers.set("x-token", url.searchParams.get("token") ?? "");
     } else if (role !== "watch") {

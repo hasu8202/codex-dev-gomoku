@@ -344,6 +344,7 @@ select {
 /* ===== 対局者の選択 ===== */
 .setup {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   padding-top: 8px;
 }
@@ -1446,6 +1447,7 @@ select {
 .history,
 .admin {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding-top: 8px;
   max-width: 760px;
