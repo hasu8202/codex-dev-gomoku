@@ -1,4 +1,4 @@
-import { replay, type Move, type Result } from "../shared/game";
+import { MIN_RESIGN_MOVES, replay, type Move, type Result } from "../shared/game";
 import type { MatchOutcome, Player } from "../shared/protocol";
 import { updateRatings } from "../shared/rating";
 
@@ -73,6 +73,8 @@ export async function recordMatch(db: D1Database, input: MatchInput): Promise<Ma
     result = r.winner;
     reason = "five";
   } else if (input.resigned === "black" || input.resigned === "white") {
+    if (input.moves.length < MIN_RESIGN_MOVES)
+      throw new HttpError(400, `投了は${MIN_RESIGN_MOVES}手目以降から記録されます`);
     result = input.resigned === "black" ? "white" : "black";
     reason = "resign";
   } else if (r.full) {

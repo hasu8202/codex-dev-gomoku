@@ -1,5 +1,5 @@
 // API の入口。画面(静的ファイル)は Workers の静的アセットが返し、/api/* だけがここに来る
-import { clientIp, countAttempt, hasPassed, issueCookie, passphraseMatches } from "./auth";
+import { clientIp, countAttempt, hasPassed, hit, issueCookie, passphraseMatches } from "./auth";
 import { cleanName, createPlayer, getPlayer, HttpError, listPlayers, recordMatch } from "./db";
 
 export { Room } from "./room";
@@ -67,6 +67,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (path === "/api/matches" && method === "POST") {
+    if (!(await hit(env.DB, `match:${clientIp(request, env)}`, 20)))
+      throw new HttpError(429, "記録が多すぎます。10分ほど待ってください");
     const b = await body(request);
     const outcome = await recordMatch(env.DB, {
       blackId: b.blackId as string,

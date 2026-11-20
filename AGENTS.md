@@ -12,6 +12,7 @@
 - 画面: Vite + React + TypeScript(`src/`)。サーバー: Cloudflare Workers(`worker/`)+ D1(`migrations/`)+ Durable Objects(`worker/room.ts`、オンライン対局の部屋)。`@cloudflare/vite-plugin` で1つの開発サーバーにまとまる。
 - 共通ロジック(勝敗判定・Elo レート・ユウタ判定・通信の型)は `shared/`。画面とサーバーの両方が使うので、ここを変えたらテストを足す。
 - 友達限定: 合言葉(secret `GATE_PASSPHRASE`)を通ると、署名付き Cookie(secret `SESSION_SECRET`、30日)が付く。`/api/*` と WebSocket はすべてこれを要求。画面のファイル自体は誰でも取得できる(データは無い)。
+- 回数制限(`gate_attempts` 表を共用、10分枠): 合言葉は接続元ごと10回+全体100回、同じ端末の対局記録は接続元ごと20回。IPv6 は /64 にまとめて数える(`shared/net.ts`)。投了は6手目以降だけ記録する(`MIN_RESIGN_MOVES`)
 - 対局結果はサーバーが手順を再生して確かめてから記録する(同じ端末: `POST /api/matches`、オンライン: 部屋の Durable Object が直接 D1 へ)。
 - ユウタ演出: `shared/yuta.ts` の `isYuta` が真の名前の手番だけ `<html data-abyss="on">` になり、`src/components/Abyss.tsx`(深海の canvas)と `Kajika.tsx`(自作SVGのニュウドウカジカ)が出る。色は `src/styles.css` の `:root[data-abyss="on"]`。
 - 公開先(予定): `gomoku.hasu-labs.com`(Cloudflare の hasu-labs.com と同じアカウント、`wrangler.jsonc` の routes に custom_domain を足す)。hasu-labs.com 本体(静的サイト)とは別。
@@ -25,7 +26,7 @@
 
 - 一括検証: `pwsh -NoProfile -File scripts/codex-verify.ps1`(typecheck → lint → test → build)
 - 初回だけ: `.dev.vars.example` を `.dev.vars` にコピーして値を入れ、`npm run db:local`(手元 D1 にテーブルを作る)
-- 開発: `npm run dev`(http://localhost:5291 、`.claude/launch.json` の `gomoku-dev`)
+- 開発: `npm run dev`(http://localhost:5291 、`.claude/launch.json` の `gomoku-dev`)。`worker/` や `shared/` を変えたのにサーバーの動きが古いままなら、開発サーバーを再起動する
 - 本番形式の確認: `npm run build` → `npm run preview`(http://localhost:5292 、`public/_headers` の CSP も効く)
 - `wrangler.jsonc` を変えたら `npm run types`(`worker/worker-configuration.d.ts` を作り直す)
 - 公開: `npm run db:remote` → `npm run deploy`(公開は本人の確認をとってから)

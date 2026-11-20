@@ -1,5 +1,7 @@
 // 五目並べの盤と勝敗判定(画面とサーバーで共用)
 export const SIZE = 15;
+/** 投了で記録するのに必要な手数(1手目で投げてレートを動かすのを防ぐ) */
+export const MIN_RESIGN_MOVES = 6;
 export type Stone = 0 | 1 | 2; // 0=空 1=黒 2=白
 export type Color = "black" | "white";
 export type Move = [x: number, y: number];

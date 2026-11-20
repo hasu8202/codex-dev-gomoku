@@ -65,3 +65,14 @@ describe("ユウタ判定", () => {
     expect(isYuta(n)).toBe(false),
   );
 });
+
+import { rateKey } from "./net";
+
+describe("接続元のまとめ方", () => {
+  it("IPv4 はそのまま", () => expect(rateKey("203.0.113.5")).toBe("203.0.113.5"));
+  it("IPv6 は /64 にまとめる", () => {
+    expect(rateKey("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(rateKey("2001:0DB8:0001:0002:ffff:1:2:3")).toBe("2001:db8:1:2::/64");
+    expect(rateKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
+  });
+});

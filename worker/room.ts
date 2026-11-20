@@ -1,6 +1,6 @@
 // オンライン対局の部屋(部屋コードごとに1つ)。手の正当性と勝敗はここで決め、結果を D1 に記録する
 import { DurableObject } from "cloudflare:workers";
-import { colorOf, emptyBoard, findLine, inside, SIZE, stoneOf, type Color, type Move } from "../shared/game";
+import { colorOf, emptyBoard, findLine, inside, MIN_RESIGN_MOVES, SIZE, stoneOf, type Color, type Move } from "../shared/game";
 import type { ClientMsg, MatchOutcome, RoomState, Seat, ServerMsg } from "../shared/protocol";
 import { recordMatch } from "./db";
 
@@ -129,6 +129,8 @@ export class Room extends DurableObject<Env> {
 
     if (msg.t === "resign") {
       if (state.status !== "playing") return;
+      if (state.moves.length < MIN_RESIGN_MOVES)
+        return this.sendError(ws, `投了は${MIN_RESIGN_MOVES}手目以降からできます`);
       return this.finish(state, me);
     }
 

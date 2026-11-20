@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { colorOf, emptyBoard, findLine, SIZE, stoneOf, type Color } from "../../shared/game";
+import { colorOf, emptyBoard, findLine, MIN_RESIGN_MOVES, SIZE, stoneOf, type Color } from "../../shared/game";
 import type { ClientMsg, Player, RoomState, ServerMsg } from "../../shared/protocol";
 import { isYuta } from "../../shared/yuta";
 import { Board } from "./Board";
@@ -152,6 +152,8 @@ export function OnlineGame({ me, code, onAbyss, onExit }: Props) {
           {playing && you !== "spectator" && (
             <button
               className="btn"
+              disabled={moves.length < MIN_RESIGN_MOVES}
+              title={`投了は${MIN_RESIGN_MOVES}手目以降からできます`}
               onClick={() => confirm("投了します。よろしいですか?") && send({ t: "resign" })}
             >
               投了

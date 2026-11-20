@@ -1,3 +1,4 @@
+import { rateKey } from "../shared/net";
 // 合言葉の確認と、通過済みを示す署名付き Cookie
 const COOKIE = "gomoku_gate";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30日
@@ -55,7 +56,8 @@ const WINDOW = 10 * 60 * 1000;
 const LIMIT = 10;
 
 /** 接続元ごとに10分10回まで。数えたうえで、上限以内なら true */
-export async function countAttempt(db: D1Database, ip: string): Promise<boolean> {
+/** key の回数を10分の枠で1つ数え、limit 以内なら true(gate_attempts 表を共用) */
+export async function hit(db: D1Database, key: string, limit: number): Promise<boolean> {
   const now = Date.now();
   const row = await db
     .prepare(
@@ -65,10 +67,16 @@ export async function countAttempt(db: D1Database, ip: string): Promise<boolean>
          window_start = CASE WHEN window_start < ?2 - ?3 THEN ?2 ELSE window_start END
        RETURNING count`,
     )
-    .bind(ip, now, WINDOW)
+    .bind(key, now, WINDOW)
     .first<{ count: number }>();
-  return (row?.count ?? 0) <= LIMIT;
+  return (row?.count ?? 0) <= limit;
+}
+
+/** 合言葉の試行: 接続元ごとに10分10回、全体で10分100回まで(総当たり対策) */
+export async function countAttempt(db: D1Database, ip: string): Promise<boolean> {
+  const [own, all] = await Promise.all([hit(db, `gate:${ip}`, LIMIT), hit(db, "gate:*", LIMIT * 10)]);
+  return own && all;
 }
 
 export const clientIp = (request: Request, env: Env) =>
-  (env.ON_CLOUDFLARE === "1" && request.headers.get("cf-connecting-ip")) || "local";
+  rateKey((env.ON_CLOUDFLARE === "1" && request.headers.get("cf-connecting-ip")) || "local");

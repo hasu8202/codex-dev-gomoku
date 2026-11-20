@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { colorOf, replay, type Move } from "../../shared/game";
+import { colorOf, MIN_RESIGN_MOVES, replay, type Move } from "../../shared/game";
 import type { MatchOutcome, Player } from "../../shared/protocol";
 import { isYuta } from "../../shared/yuta";
 import { api, ApiError } from "../api";
@@ -100,7 +100,12 @@ export function LocalGame({ black, white, onAbyss, onSwap, onExit }: Props) {
               >
                 待った
               </button>
-              <button className="btn" disabled={moves.length === 0} onClick={resign}>
+              <button
+                className="btn"
+                disabled={moves.length < MIN_RESIGN_MOVES}
+                onClick={resign}
+                title={`投了は${MIN_RESIGN_MOVES}手目以降からできます`}
+              >
                 投了
               </button>
             </>
