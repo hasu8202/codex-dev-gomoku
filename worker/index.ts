@@ -1,7 +1,31 @@
 // API の入口。画面(静的ファイル)は Workers の静的アセットが返し、/api/* だけがここに来る
-import { clientIp, countAttempt, hasPassed, hit, issueCookie, passphraseMatches, refundAttempt } from "./auth";
-import { cleanName, createPlayer, getPlayer, HttpError, listPlayers, recordMatch } from "./db";
+import { cleanRules } from "../shared/rules";
+import {
+  clearAdminCookie,
+  clientIp,
+  countAttempt,
+  hasPassed,
+  hit,
+  isAdmin,
+  issueAdminCookie,
+  issueCookie,
+  passphraseMatches,
+  refundAttempt,
+} from "./auth";
+import {
+  cleanName,
+  createPlayer,
+  deletePlayer,
+  getMatch,
+  getPlayer,
+  HttpError,
+  listMatches,
+  listPlayers,
+  mergePlayers,
+  renamePlayer,
+} from "./db";
 
+export { Lobby } from "./lobby";
 export { Room } from "./room";
 
 const json = (data: unknown, init: ResponseInit = {}) =>
@@ -16,6 +40,7 @@ const randomCode = () => {
   return [...bytes].map((b) => ROOM_ALPHABET[b % ROOM_ALPHABET.length]).join("");
 };
 const ROOM_RE = /^[A-HJ-NP-Z2-9]{4}$/;
+const ID_RE = /^[0-9a-f-]{36}$/;
 
 async function body(request: Request): Promise<Record<string, unknown>> {
   if (Number(request.headers.get("content-length") ?? 0) > 16_000) throw new HttpError(413, "送信内容が大きすぎます");
@@ -32,10 +57,15 @@ function sameOrigin(request: Request) {
   return !origin || origin === new URL(request.url).origin;
 }
 
+const wantWebSocket = (request: Request) => {
+  if (request.headers.get("Upgrade") !== "websocket") throw new HttpError(426, "WebSocket で接続してください");
+};
+
 async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
+  const secure = url.protocol === "https:";
 
   const upgrading = request.headers.get("Upgrade") === "websocket";
   if ((method !== "GET" || upgrading) && !sameOrigin(request)) throw new HttpError(403, "このサイトからの操作ではありません");
@@ -51,11 +81,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (typeof passphrase !== "string" || passphrase.length > 200 || !(await passphraseMatches(passphrase, env.GATE_PASSPHRASE)))
       throw new HttpError(401, "合言葉が違います");
     await refundAttempt(env.DB);
-    return json({ passed: true }, { headers: { "set-cookie": await issueCookie(env, url.protocol === "https:") } });
+    return json({ passed: true }, { headers: { "set-cookie": await issueCookie(env, secure) } });
   }
 
   // ここから先は合言葉を通った人だけ
   if (!(await hasPassed(request, env))) throw new HttpError(401, "合言葉を入力してください");
+
+  if (path.startsWith("/api/admin/")) return admin(request, env, path, method, secure);
 
   if (path === "/api/players" && method === "GET") {
     return json({ players: await listPlayers(env.DB) });
@@ -67,24 +99,45 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json(await createPlayer(env.DB, name));
   }
 
-  if (path === "/api/matches" && method === "POST") {
-    if (!(await hit(env.DB, `match:${clientIp(request, env)}`, 20)))
-      throw new HttpError(429, "記録が多すぎます。10分ほど待ってください");
-    const b = await body(request);
-    const outcome = await recordMatch(env.DB, {
-      blackId: b.blackId as string,
-      whiteId: b.whiteId as string,
-      moves: b.moves as [number, number][],
-      resigned: b.resigned as "black" | "white" | undefined,
-      mode: "local",
-    });
-    return json({ outcome });
+  const playerMatches = path.match(/^\/api\/players\/([^/]+)\/matches$/);
+  if (playerMatches && method === "GET") {
+    if (!ID_RE.test(playerMatches[1])) throw new HttpError(404, "アカウントが見つかりません");
+    return json({ matches: await listMatches(env.DB, playerMatches[1]) });
+  }
+
+  const match = path.match(/^\/api\/matches\/([^/]+)$/);
+  if (match && method === "GET") {
+    const m = ID_RE.test(match[1]) ? await getMatch(env.DB, match[1]) : null;
+    if (!m) throw new HttpError(404, "その対局は見つかりません");
+    return json({ match: m });
+  }
+
+  if (path === "/api/lobby/ws" && method === "GET") {
+    wantWebSocket(request);
+    return env.LOBBY.getByName("main").fetch(request);
   }
 
   if (path === "/api/rooms" && method === "POST") {
+    const ip = clientIp(request, env);
+    if (!(await hit(env.DB, `room:${ip}`, 40))) throw new HttpError(429, "部屋を作りすぎです。10分ほど待ってください");
+    const b = await body(request);
+    const rules = cleanRules(b.rules);
+    if (!rules) throw new HttpError(400, "持ち時間か禁じ手の設定が不正です");
+    const mode = b.mode === "local" ? "local" : "online";
+    const visibility = b.visibility === "public" ? "public" : "private";
+    let seats = {};
+    if (mode === "local") {
+      if (typeof b.blackId !== "string" || typeof b.whiteId !== "string" || b.blackId === b.whiteId)
+        throw new HttpError(400, "黒と白に別のアカウントを選んでください");
+      const [black, white] = await Promise.all([getPlayer(env.DB, b.blackId), getPlayer(env.DB, b.whiteId)]);
+      if (!black || !white) throw new HttpError(404, "アカウントが見つかりません");
+      const seat = (p: typeof black) => ({ id: p.id, name: p.name, rating: p.rating });
+      seats = { black: seat(black), white: seat(white) };
+    }
     for (let i = 0; i < 5; i++) {
       const code = randomCode();
-      if (await env.ROOM.getByName(code).init(code)) return json({ code });
+      const r = await env.ROOM.getByName(code).init({ code, mode, visibility, rules, ip, ...seats });
+      if (r.ok) return json({ code, token: r.token });
     }
     throw new HttpError(503, "部屋を作れませんでした。もう一度お試しください");
   }
@@ -95,15 +148,66 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!ROOM_RE.test(code)) throw new HttpError(404, "その部屋コードは見つかりません");
     const stub = env.ROOM.getByName(code);
     if (!room[2]) {
-      if (!(await stub.exists())) throw new HttpError(404, "その部屋コードは見つかりません");
-      return json({ code });
+      const info = await stub.info();
+      if (!info) throw new HttpError(404, "その部屋コードは見つかりません");
+      return json(info);
     }
-    if (request.headers.get("Upgrade") !== "websocket") throw new HttpError(426, "WebSocket で接続してください");
-    const player = await getPlayer(env.DB, url.searchParams.get("player") ?? "");
-    if (!player) throw new HttpError(404, "アカウントが見つかりません");
+    wantWebSocket(request);
+    const role = url.searchParams.get("role");
     const headers = new Headers(request.headers);
-    headers.set("x-player", JSON.stringify({ id: player.id, name: player.name, rating: player.rating }));
+    if (role === "play") {
+      const player = await getPlayer(env.DB, url.searchParams.get("player") ?? "");
+      if (!player) throw new HttpError(404, "アカウントが見つかりません");
+      headers.set("x-player", JSON.stringify({ id: player.id, name: player.name, rating: player.rating }));
+    } else if (role === "control") {
+      headers.set("x-token", url.searchParams.get("token") ?? "");
+    } else if (role !== "watch") {
+      throw new HttpError(400, "入り方が不正です");
+    }
+    headers.set("x-role", role);
     return stub.fetch(new Request(request, { headers }));
+  }
+
+  throw new HttpError(404, "見つかりません");
+}
+
+/** 管理者の操作(アカウントの整理)。パスワードはサーバーだけが知っている */
+async function admin(request: Request, env: Env, path: string, method: string, secure: boolean): Promise<Response> {
+  if (path === "/api/admin/session" && method === "GET") return json({ admin: await isAdmin(request, env) });
+
+  if (path === "/api/admin/login" && method === "POST") {
+    if (!(await hit(env.DB, `admin:${clientIp(request, env)}`, 5)))
+      throw new HttpError(429, "試行回数が多すぎます。10分ほど待ってから入力してください");
+    const { password } = await body(request);
+    if (typeof password !== "string" || password.length > 200 || !(await passphraseMatches(password, env.ADMIN_PASSWORD)))
+      throw new HttpError(401, "パスワードが違います");
+    return json({ admin: true }, { headers: { "set-cookie": await issueAdminCookie(env, secure) } });
+  }
+
+  if (path === "/api/admin/logout" && method === "POST") {
+    return json({ admin: false }, { headers: { "set-cookie": clearAdminCookie(secure) } });
+  }
+
+  if (!(await isAdmin(request, env))) throw new HttpError(403, "管理者のパスワードを入力してください");
+
+  const one = path.match(/^\/api\/admin\/players\/([^/]+)\/(rename|delete)$/);
+  if (one && method === "POST") {
+    const [, id, action] = one;
+    if (action === "rename") {
+      const name = cleanName((await body(request)).name);
+      if (!name) throw new HttpError(400, "名前は1〜16文字で入力してください");
+      await renamePlayer(env.DB, id, name);
+    } else {
+      await deletePlayer(env.DB, id);
+    }
+    return json({ players: await listPlayers(env.DB) });
+  }
+
+  if (path === "/api/admin/merge" && method === "POST") {
+    const b = await body(request);
+    if (typeof b.keepId !== "string" || typeof b.removeId !== "string") throw new HttpError(400, "アカウントの指定が不正です");
+    await mergePlayers(env.DB, b.keepId, b.removeId);
+    return json({ players: await listPlayers(env.DB) });
   }
 
   throw new HttpError(404, "見つかりません");

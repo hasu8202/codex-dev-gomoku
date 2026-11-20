@@ -41,16 +41,34 @@ export async function issueCookie(env: Env, secure: boolean): Promise<string> {
   return `${COOKIE}=${value}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
-export async function hasPassed(request: Request, env: Env): Promise<boolean> {
+/** 署名付き Cookie(値は「期限.署名」)を確かめる */
+async function verifyCookie(request: Request, env: Env, name: string, purpose: string): Promise<boolean> {
   if (!env.SESSION_SECRET) return false;
   const raw = request.headers.get("Cookie") ?? "";
-  const m = raw.match(/(?:^|;\s*)gomoku_gate=(\d+)\.([A-Za-z0-9_-]+)/);
+  const m = raw.match(new RegExp(String.raw`(?:^|;\s*)${name}=(\d+)\.([A-Za-z0-9_-]+)`));
   if (!m) return false;
   const exp = Number(m[1]);
   if (!(exp > Date.now() / 1000)) return false;
-  const want = await hmac(env.SESSION_SECRET, `gate:${exp}`);
+  const want = await hmac(env.SESSION_SECRET, `${purpose}:${exp}`);
   return sameBytes(enc.encode(want), enc.encode(m[2]));
 }
+
+export const hasPassed = (request: Request, env: Env) => verifyCookie(request, env, COOKIE, "gate");
+
+// 管理者: 合言葉とは別の Cookie。ブラウザを閉じるまで、長くても2時間
+const ADMIN_COOKIE = "gomoku_admin";
+const ADMIN_TTL = 2 * 60 * 60;
+
+export async function issueAdminCookie(env: Env, secure: boolean): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + ADMIN_TTL;
+  const value = `${exp}.${await hmac(env.SESSION_SECRET, `admin:${exp}`)}`;
+  return `${ADMIN_COOKIE}=${value}; Path=/api/admin; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`;
+}
+
+export const clearAdminCookie = (secure: boolean) =>
+  `${ADMIN_COOKIE}=; Path=/api/admin; Max-Age=0; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`;
+
+export const isAdmin = (request: Request, env: Env) => verifyCookie(request, env, ADMIN_COOKIE, "admin");
 
 const WINDOW = 10 * 60 * 1000;
 const LIMIT = 10;
