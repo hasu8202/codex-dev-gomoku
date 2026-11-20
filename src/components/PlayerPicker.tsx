@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import type { Player } from "../../shared/protocol";
+import { PROVISIONAL_GAMES, type Player } from "../../shared/protocol";
 import { winRate } from "../../shared/rating";
 import { api, ApiError, recentIds, touchRecent } from "../api";
 
@@ -10,7 +10,10 @@ export function StatRow({ p }: { p: Player }) {
     <dl className="stat-row">
       <div>
         <dt>レート</dt>
-        <dd>{p.rating}</dd>
+        <dd>
+          {p.rating}
+          {p.games < PROVISIONAL_GAMES && <Provisional />}
+        </dd>
       </div>
       <div>
         <dt>対戦</dt>
@@ -32,6 +35,13 @@ export function StatRow({ p }: { p: Player }) {
   );
 }
 
+/** 5戦未満のレートにつける「仮」の印 */
+export const Provisional = () => (
+  <span className="provisional" title={`${PROVISIONAL_GAMES}戦未満なので仮のレートです`}>
+    仮
+  </span>
+);
+
 type Props = {
   label: string;
   stone?: "black" | "white";
@@ -41,9 +51,11 @@ type Props = {
   onPlayers: (ps: Player[]) => void;
   /** もう一方で選ばれているアカウント(同じ人どうしの対局を防ぐ) */
   taken?: string;
+  /** 対局の記録を開く */
+  onHistory?: (p: Player) => void;
 };
 
-export function PlayerPicker({ label, stone, value, onChange, players, onPlayers, taken }: Props) {
+export function PlayerPicker({ label, stone, value, onChange, players, onPlayers, taken, onHistory }: Props) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,6 +113,11 @@ export function PlayerPicker({ label, stone, value, onChange, players, onPlayers
             </button>
           </div>
           <StatRow p={value} />
+          {onHistory && value.games > 0 && (
+            <button className="btn btn-quiet picked-history" onClick={() => onHistory(value)}>
+              対局の記録を見る
+            </button>
+          )}
         </div>
       ) : (
         <>

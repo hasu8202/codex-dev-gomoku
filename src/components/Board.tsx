@@ -21,13 +21,16 @@ type Props = {
   onPlay?: (x: number, y: number) => void;
   /** 打つ側の石の色(置く前の影に使う) */
   turn: Color;
+  /** 禁じ手の点(y*15+x)。×印を出し、打てなくする */
+  forbidden?: number[];
 };
 
-export function Board({ moves, line, onPlay, turn }: Props) {
+export function Board({ moves, line, onPlay, turn, forbidden }: Props) {
   const [hover, setHover] = useState<Move | null>(null);
   const occupied = useMemo(() => new Set(moves.map(([x, y]) => y * SIZE + x)), [moves]);
   const winSet = useMemo(() => new Set((line ?? []).map(([x, y]) => y * SIZE + x)), [line]);
   const last = moves[moves.length - 1];
+  const banned = useMemo(() => new Set(forbidden ?? []), [forbidden]);
 
   const point = (e: MouseEvent<SVGSVGElement>): Move | null => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -36,7 +39,8 @@ export function Board({ moves, line, onPlay, turn }: Props) {
     return x >= 0 && y >= 0 && x < SIZE && y < SIZE ? [x, y] : null;
   };
 
-  const hoverFree = hover && !occupied.has(hover[1] * SIZE + hover[0]) ? hover : null;
+  const free = (p: Move) => !occupied.has(p[1] * SIZE + p[0]) && !banned.has(p[1] * SIZE + p[0]);
+  const hoverFree = hover && free(hover) ? hover : null;
 
   return (
     <div className={`board-wrap${onPlay ? " can-play" : ""}`}>
@@ -50,7 +54,7 @@ export function Board({ moves, line, onPlay, turn }: Props) {
         onClick={(e) => {
           if (!onPlay) return;
           const p = point(e);
-          if (p && !occupied.has(p[1] * SIZE + p[0])) onPlay(p[0], p[1]);
+          if (p && free(p)) onPlay(p[0], p[1]);
         }}
       >
         <defs>
@@ -94,6 +98,15 @@ export function Board({ moves, line, onPlay, turn }: Props) {
             </g>
           ))}
         </g>
+        {banned.size > 0 && (
+          <g className="forbidden" aria-hidden>
+            {[...banned].map((i) => {
+              const x = at(i % SIZE);
+              const y = at(Math.floor(i / SIZE));
+              return <path key={i} d={`M${x - 6} ${y - 6}L${x + 6} ${y + 6}M${x + 6} ${y - 6}L${x - 6} ${y + 6}`} />;
+            })}
+          </g>
+        )}
         {hoverFree && onPlay && (
           <circle className={`ghost ghost-${turn}`} cx={at(hoverFree[0])} cy={at(hoverFree[1])} r="17" />
         )}

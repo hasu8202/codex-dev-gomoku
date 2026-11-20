@@ -1,9 +1,8 @@
-/* ===== 色と文字(通常: 畳と榧の盤 / ユウタの番: 深海) ===== */
+/* ===== 色と文字(通常: 白い地と榧の盤 / ユウタの番: 深海) ===== */
 :root {
-  --bg: #d5d6c0; /* 畳 */
-  --bg-weave: #c9cbb1;
-  --panel: #ecebdc;
-  --panel-line: #b9bb9f;
+  --bg: #ffffff;
+  --panel: #f4f4f1;
+  --panel-line: #d9d9d2;
   --ink: #233047; /* 藍墨 */
   --ink-soft: #586377;
   --shu: #b8402c; /* 朱: 勝ちの線と表彰 */
@@ -18,19 +17,17 @@
   --up: #2f7a4e;
   --down: #b8402c;
   --radius: 14px;
-  --serif: "Shippori Mincho B1", "Yu Mincho", serif;
   --sans: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", sans-serif;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1d2320;
-    --bg-weave: #222a26;
-    --panel: #29302c;
-    --panel-line: #3b4540;
-    --ink: #e7e5d6;
-    --ink-soft: #a7ad9f;
+    --bg: #26282c;
+    --panel: #303338;
+    --panel-line: #464a51;
+    --ink: #e9e8e2;
+    --ink-soft: #a9acb2;
     --kaya: #c99a52;
     --kaya-hi: #d8ad6c;
     --kaya-line: #5a3a12;
@@ -44,7 +41,6 @@
 /* 深海: ユウタの番だけ */
 :root[data-abyss="on"] {
   --bg: #020b1a;
-  --bg-weave: #020b1a;
   --panel: rgba(6, 28, 52, 0.62);
   --panel-line: rgba(67, 245, 228, 0.35);
   --ink: #dffcff;
@@ -73,8 +69,6 @@ body {
 body {
   min-height: 100dvh;
   background-color: var(--bg);
-  /* 畳の目 */
-  background-image: repeating-linear-gradient(90deg, transparent 0 3px, var(--bg-weave) 3px 4px);
   color: var(--ink);
   font-family: var(--sans);
   font-size: 16px;
@@ -85,7 +79,8 @@ body {
     color 0.6s ease;
 }
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -118,7 +113,7 @@ input {
   gap: 10px;
   border: 0;
   background: none;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 700;
   font-size: 1.5rem;
   letter-spacing: 0.06em;
@@ -251,7 +246,9 @@ input {
 }
 input[type="text"],
 input:not([type]),
-input[type="password"] {
+input[type="password"],
+input[type="number"],
+select {
   width: 100%;
   min-width: 0;
   padding: 10px 14px;
@@ -264,7 +261,9 @@ input[type="password"] {
 }
 @media (prefers-color-scheme: dark) {
   input:not([type]),
-  input[type="password"] {
+  input[type="password"],
+  input[type="number"],
+  select {
     background: color-mix(in srgb, var(--panel) 80%, black);
   }
 }
@@ -287,6 +286,12 @@ input[type="password"] {
   width: 18px;
   height: 18px;
 }
+.stone-xs {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
 .stone-md {
   width: 34px;
   height: 34px;
@@ -306,7 +311,7 @@ input[type="password"] {
   text-align: center;
 }
 .gate-card h1 {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 700;
   font-size: clamp(2.5rem, 9vw, 3.5rem);
   letter-spacing: 0.12em;
@@ -357,7 +362,7 @@ input[type="password"] {
   border: 1px solid var(--panel-line);
   background: transparent;
   cursor: pointer;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 700;
   font-size: 1.125rem;
 }
@@ -392,7 +397,7 @@ input[type="password"] {
   align-items: center;
   gap: 10px;
   margin: 0 0 12px;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 1.25rem;
 }
 .name-form {
@@ -455,8 +460,12 @@ input[type="password"] {
   justify-content: space-between;
   align-items: center;
 }
+.picked-history {
+  margin-top: 8px;
+  padding-left: 0;
+}
 .picked-head strong {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 1.75rem;
   overflow-wrap: anywhere;
 }
@@ -502,7 +511,7 @@ input[type="password"] {
 }
 .online-card h3 {
   margin: 0 0 4px;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 1.25rem;
 }
 .online-card p {
@@ -520,18 +529,45 @@ input[type="password"] {
 /* ===== 対局 ===== */
 .game {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 24px;
+  grid-template-columns: auto minmax(0, 1fr) 300px;
+  grid-template-areas: "panel board side";
+  gap: 20px;
   align-items: start;
   padding-top: 8px;
 }
-@media (max-width: 860px) {
+.game > .info-panel {
+  grid-area: panel;
+}
+.game > .game-board {
+  grid-area: board;
+}
+.game > .game-side {
+  grid-area: side;
+}
+.game.replay {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas: "board side";
+}
+/* 中くらいの幅: パネルは右の列(対局者の下)に置いて、盤を大きく保つ */
+@media (max-width: 1180px) {
   .game {
-    grid-template-columns: 1fr;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-areas:
+      "board side"
+      "board panel";
+    grid-template-rows: auto 1fr;
   }
-  .game-side {
-    order: -1;
+}
+@media (max-width: 860px) {
+  .game,
+  .game.replay {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "side"
+      "board"
+      "panel";
+    grid-template-rows: auto;
+    gap: 14px;
   }
 }
 .game-board {
@@ -577,7 +613,7 @@ input[type="password"] {
   min-width: 0;
 }
 .plate-text strong {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 1.25rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -633,6 +669,11 @@ input[type="password"] {
   letter-spacing: 0.25em;
   font-variant-numeric: tabular-nums;
 }
+.room-wait-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  margin: 0;
+}
 .room-wait {
   padding: 48px 0;
   display: grid;
@@ -648,7 +689,7 @@ input[type="password"] {
 }
 .outcome-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 700;
   font-size: 1.625rem;
   line-height: 1.3;
@@ -999,6 +1040,9 @@ input[type="password"] {
   width: 100%;
 }
 .podium-stone {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   --d: 140px;
   width: var(--d);
   height: var(--d);
@@ -1038,7 +1082,7 @@ input[type="password"] {
   font-size: 1rem;
 }
 .podium-name {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -1129,4 +1173,612 @@ input[type="password"] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ===== 持ち時間 ===== */
+.plate-clock {
+  margin-left: auto;
+  font-size: 1.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.plate-clock small {
+  font-size: 0.75rem;
+  margin-left: 2px;
+  color: var(--ink-soft);
+}
+.plate-clock.is-low {
+  color: var(--down);
+  animation: tick 1s steps(2, start) infinite;
+}
+.plate-clock.is-paused {
+  opacity: 0.5;
+  animation: none;
+}
+@keyframes tick {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (max-width: 480px) {
+  .plate-clock {
+    font-size: 1.25rem;
+  }
+}
+
+/* ===== 盤の横の情報パネル ===== */
+.info-panel {
+  width: 44px;
+  position: sticky;
+  top: 12px;
+}
+.info-panel.is-open {
+  width: 250px;
+}
+.info-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  border: 1px solid var(--panel-line);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 12px 6px;
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+.info-panel:not(.is-open) .info-toggle {
+  flex-direction: column;
+  min-height: 120px;
+}
+.info-panel:not(.is-open) .info-toggle-text {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.2em;
+}
+.info-panel.is-open .info-toggle {
+  justify-content: flex-start;
+  padding: 8px 12px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.info-toggle-icon {
+  font-size: 1.125rem;
+  line-height: 1;
+}
+.info-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.info-section {
+  display: grid;
+  gap: 8px;
+}
+.info-sub {
+  display: flex;
+  justify-content: space-between;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 700;
+  text-align: left;
+}
+.info-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.info-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.info-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.info-facts div {
+  display: flex;
+  gap: 10px;
+}
+.info-facts dt {
+  color: var(--ink-soft);
+  flex: none;
+  width: 3em;
+}
+.info-facts dd {
+  margin: 0;
+}
+@media (max-width: 1180px) {
+  .info-panel,
+  .info-panel.is-open {
+    width: auto;
+    position: static;
+  }
+  .info-panel:not(.is-open) .info-toggle {
+    flex-direction: row;
+    min-height: 0;
+  }
+  .info-panel:not(.is-open) .info-toggle-text {
+    writing-mode: horizontal-tb;
+    letter-spacing: 0;
+  }
+  .info-toggle-icon {
+    transform: rotate(90deg);
+  }
+}
+
+/* 推定勝率のバー */
+.winbar {
+  display: grid;
+  gap: 6px;
+}
+.winbar-track {
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--panel-line);
+}
+.winbar-black {
+  background: linear-gradient(180deg, var(--stone-black-hi), var(--stone-black));
+  transition: width 0.5s ease;
+}
+.winbar-white {
+  flex: 1;
+  background: linear-gradient(180deg, var(--stone-white-hi), var(--stone-white));
+}
+.winbar-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+.winbar-labels > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.winbar-labels strong {
+  font-variant-numeric: tabular-nums;
+}
+.winbar.is-neon .winbar-track {
+  box-shadow:
+    0 0 0 1px #43f5e4,
+    0 0 14px rgba(67, 245, 228, 0.6);
+}
+.winbar.is-neon .winbar-black {
+  background: linear-gradient(90deg, #3b0a8f, #b78bff);
+  box-shadow: 0 0 10px #b78bff;
+}
+.winbar.is-neon .winbar-white {
+  background: linear-gradient(90deg, #43f5e4, #c8fffb);
+}
+.winbar.is-neon strong {
+  color: #43f5e4;
+  text-shadow: 0 0 8px rgba(67, 245, 228, 0.8);
+}
+
+/* ===== 対局の一覧(観戦・待機中) ===== */
+.game-list,
+.waiting-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.game-item {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.game-item:hover {
+  border-color: var(--ink-soft);
+}
+.game-item-names {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.game-item-meta {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.vs {
+  font-weight: 400;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  margin: 0 2px;
+}
+.game-item.is-yuta,
+.waiting-item.is-yuta {
+  border-color: rgba(67, 200, 228, 0.7);
+  box-shadow: 0 0 0 1px rgba(67, 200, 228, 0.25);
+}
+.waiting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.waiting-item div {
+  display: grid;
+  min-width: 0;
+}
+.waiting-item strong {
+  overflow-wrap: anywhere;
+}
+.waiting-item small {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+.info-body .game-item {
+  background: var(--bg);
+}
+.spectating {
+  margin: 0;
+  font-weight: 700;
+}
+.watch,
+.history,
+.admin {
+  display: grid;
+  gap: 16px;
+  padding-top: 8px;
+  max-width: 760px;
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.page-head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* ===== 対局の設定 ===== */
+.rules {
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  padding: 12px 16px 14px;
+  margin: 0 0 14px;
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  min-width: 0;
+}
+.online-card .rules {
+  background: var(--bg);
+}
+.rules legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.rules-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.rules-label {
+  width: 4.5em;
+  flex: none;
+  font-size: 0.9375rem;
+}
+.rules-time {
+  padding-left: 1em;
+}
+.rules-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--panel-line);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+.seg button {
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  padding: 6px 16px;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+.seg button[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+:root[data-abyss="on"] .seg button[aria-checked="true"] {
+  background: #43f5e4;
+  color: #021226;
+}
+.seg-lg {
+  border-radius: var(--radius);
+  max-width: 560px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.seg-lg button {
+  border-radius: 11px;
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+.seg-lg button small {
+  font-size: 0.75rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.time-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.time-input input {
+  width: 5.5em;
+  padding: 6px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.presets {
+  display: flex;
+  gap: 6px;
+}
+.btn-chip {
+  padding: 4px 12px;
+  font-size: 0.875rem;
+}
+.btn-chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  font-weight: 700;
+}
+.btn-danger {
+  color: var(--down);
+}
+
+/* ===== 中止・ランキングの仮・名前リンク ===== */
+.outcome-aborted {
+  border-color: var(--ink-soft);
+}
+.outcome-aborted .outcome-reason {
+  margin: 4px 0 0;
+}
+.provisional {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: 2px;
+  color: var(--ink-soft);
+  border: 1px solid currentColor;
+}
+.podium-1 .provisional {
+  color: #f4f2ea;
+}
+.name-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--panel-line);
+  text-underline-offset: 4px;
+}
+.name-link:hover {
+  text-decoration-color: currentColor;
+}
+.forbidden path {
+  stroke: var(--shu);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+/* ===== 対局の記録・棋譜の再生 ===== */
+.match-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.match-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 14px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.match-item:hover {
+  border-color: var(--ink-soft);
+}
+.match-main {
+  display: grid;
+  min-width: 0;
+}
+.match-main strong {
+  overflow-wrap: anywhere;
+}
+.match-main small {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+.match-result {
+  font-weight: 700;
+  font-size: 0.875rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.match-win {
+  color: var(--up);
+}
+.match-loss {
+  color: var(--down);
+}
+.match-draw {
+  color: var(--ink-soft);
+}
+.match-delta {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.replay-head {
+  display: grid;
+  gap: 2px;
+}
+.replay-head p {
+  margin: 0;
+}
+.replay-names {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.replay-result {
+  font-weight: 700;
+}
+.replay-seek {
+  width: 100%;
+  accent-color: var(--ink);
+}
+.replay-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.replay-controls .btn {
+  padding: 8px 11px;
+}
+.replay-play {
+  min-width: 5.5em;
+}
+@media (max-width: 860px) {
+  .replay .game-side {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== 管理者 ===== */
+.admin-login {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+.admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.admin-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--panel-line);
+}
+.admin-list li:last-child {
+  border-bottom: 0;
+}
+.admin-list .name-form {
+  flex: 1;
+  flex-wrap: wrap;
+}
+.admin-list .name-form input {
+  flex: 1 1 10em;
+}
+.admin-name {
+  display: grid;
+  min-width: 0;
+}
+.admin-name strong {
+  overflow-wrap: anywhere;
+}
+.admin-name small {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+.admin-actions {
+  display: flex;
+  gap: 6px;
+}
+.merge-form {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.merge-form .field {
+  flex: 1 1 12em;
+}
+.merge-arrow {
+  padding-bottom: 10px;
+  color: var(--ink-soft);
+}
+.done {
+  color: var(--up);
+  margin: 0;
+}
+.footer {
+  margin-top: 48px;
+  display: flex;
+  justify-content: flex-end;
+}
+.footer .btn-quiet {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
 }

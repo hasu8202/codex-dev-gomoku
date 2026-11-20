@@ -1,8 +1,10 @@
-import type { Player } from "../../shared/protocol";
+import { PROVISIONAL_GAMES, type Player } from "../../shared/protocol";
 import { isYuta } from "../../shared/yuta";
-import { pct } from "./PlayerPicker";
+import { pct, Provisional } from "./PlayerPicker";
 
-export function Ranking({ players }: { players: Player[] }) {
+type Props = { players: Player[]; onHistory: (p: Player) => void };
+
+export function Ranking({ players, onHistory }: Props) {
   const ranked = players
     .filter((p) => p.games > 0)
     .sort((a, b) => b.rating - a.rating || b.wins - a.wins || a.name.localeCompare(b.name, "ja"));
@@ -21,9 +23,9 @@ export function Ranking({ players }: { players: Player[] }) {
   return (
     <div className="ranking">
       <ol className="podium" aria-label="上位3人">
-        {first && <PodiumStone p={first} rank={1} />}
-        {second && <PodiumStone p={second} rank={2} />}
-        {third && <PodiumStone p={third} rank={3} />}
+        {first && <PodiumStone p={first} rank={1} onHistory={onHistory} />}
+        {second && <PodiumStone p={second} rank={2} onHistory={onHistory} />}
+        {third && <PodiumStone p={third} rank={3} onHistory={onHistory} />}
       </ol>
 
       {rest.length > 0 && (
@@ -45,8 +47,15 @@ export function Ranking({ players }: { players: Player[] }) {
               {rest.map((p, i) => (
                 <tr key={p.id}>
                   <td>{i + 4}</td>
-                  <th scope="row">{p.name}</th>
-                  <td className="num">{p.rating}</td>
+                  <th scope="row">
+                    <button className="name-link" onClick={() => onHistory(p)} title="対局の記録を見る">
+                      {p.name}
+                    </button>
+                  </th>
+                  <td className="num">
+                    {p.games < PROVISIONAL_GAMES && <Provisional />}
+                    {p.rating}
+                  </td>
                   <td className="num">{p.games}</td>
                   <td className="num">{p.wins}</td>
                   <td className="num">{p.losses}</td>
@@ -64,19 +73,24 @@ export function Ranking({ players }: { players: Player[] }) {
           まだ対局していないアカウント: {unplayed.map((p) => p.name).join("、")}
         </p>
       )}
-      <p className="rating-note">レートは最初 1500 から始まり、強い相手に勝つほど大きく上がります。</p>
+      <p className="rating-note">
+        レートは最初 1500 から始まり、強い相手に勝つほど大きく上がります。{PROVISIONAL_GAMES}戦未満の人は「仮」です。名前を押すと対局の記録を見られます。
+      </p>
     </div>
   );
 }
 
-function PodiumStone({ p, rank }: { p: Player; rank: 1 | 2 | 3 }) {
+function PodiumStone({ p, rank, onHistory }: { p: Player; rank: 1 | 2 | 3; onHistory: (p: Player) => void }) {
   return (
     <li className={`podium-item podium-${rank}${isYuta(p.name) ? " is-yuta" : ""}`}>
-      <div className="podium-stone">
+      <button className="podium-stone" onClick={() => onHistory(p)} title="対局の記録を見る">
         <span className="podium-rank">{rank}位</span>
         <span className="podium-name">{p.name}</span>
-        <span className="podium-rate">{p.rating}</span>
-      </div>
+        <span className="podium-rate">
+          {p.rating}
+          {p.games < PROVISIONAL_GAMES && <Provisional />}
+        </span>
+      </button>
       <p className="podium-stats">
         {p.games}戦 {p.wins}勝 {p.losses}敗{p.draws ? ` ${p.draws}分` : ""} ・ 勝率 {pct(p)}
       </p>
