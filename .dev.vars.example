@@ -1,3 +1,4 @@
 # 手元用。.dev.vars にコピーして値を入れる(コミットしない)
 GATE_PASSPHRASE=
 SESSION_SECRET=
+ADMIN_PASSWORD=
