@@ -1,5 +1,9 @@
 $ErrorActionPreference = 'Stop'
-# Placeholder created by tools/new-project.ps1.
-# Replace this with the real build, test and lint commands once the tech stack is chosen.
-Write-Error 'Verification is not configured yet. Implement scripts/codex-verify.ps1 for this project.'
-exit 1
+# 一括検証: 型チェック → lint → テスト → ビルド
+Set-Location (Split-Path -Parent $PSScriptRoot)
+foreach ($step in @('typecheck', 'lint', 'test', 'build')) {
+  Write-Host "== npm run $step"
+  npm run $step
+  if ($LASTEXITCODE -ne 0) { Write-Error "npm run $step failed"; exit 1 }
+}
+Write-Host 'All checks passed.'

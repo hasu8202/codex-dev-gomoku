@@ -33,3 +33,8 @@ Thumbs.db
 
 # Claude Code: personal local settings
 .claude/settings.local.json
+
+# Cloudflare local state and secrets
+.wrangler/
+.dev.vars
+.dev.vars.*

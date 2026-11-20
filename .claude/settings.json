@@ -16,7 +16,19 @@
       "Bash(git log)",
       "PowerShell(git log)",
       "Bash(git log *)",
-      "PowerShell(git log *)"
+      "PowerShell(git log *)",
+      "Bash(npm run typecheck)",
+      "PowerShell(npm run typecheck)",
+      "Bash(npm run lint)",
+      "PowerShell(npm run lint)",
+      "Bash(npm run test)",
+      "PowerShell(npm run test)",
+      "Bash(npm run build)",
+      "PowerShell(npm run build)",
+      "Bash(npm run dev)",
+      "PowerShell(npm run dev)",
+      "Bash(npm run db:local)",
+      "PowerShell(npm run db:local)"
     ],
     "deny": [
       "Read(./.env)",
