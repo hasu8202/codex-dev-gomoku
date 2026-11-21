@@ -23,7 +23,8 @@
 ## 現在の状態
 
 - 2026-11-20: 最初の版が完成(`codex/mvp`)。手元で全機能を画面確認済み。未公開。
-- 2026-11-20: `docs/next-features.md` の機能追加・改善(A〜E の17項目)を `codex/features` に実装。テスト57件、手元で PC・スマホ幅・ライト/ダーク・2タブのオンライン・観戦・ロビー・本番形式(CSP)を確認。未公開・未 push。
+- 2026-11-20: `docs/next-features.md` の機能追加・改善(A〜E の17項目)を `codex/features` に実装。テスト57件、手元で PC・スマホ幅・ライト/ダーク・2タブのオンライン・観戦・ロビー・本番形式(CSP)を確認。
+- 2026-11-21: https://gomoku.hasu-labs.com に公開(Workers・D1・Durable Objects)。GitHub 非公開 `hasu8202/codex-dev-gomoku` に保存。本番で入口の表示・合言葉・API・ロビーの WebSocket を確認。
 
 ## 使い方(手元)
 
@@ -40,6 +41,7 @@
 ## 次のチャットへの引き継ぎ
 
 - 完了: MVP、`docs/next-features.md` の17項目(`codex/features`)。実装で決めた細部は `docs/next-features.md` の「実装メモ」
-- 次: 本人の見た目・実機の確認 → `codex/features` を取り込み → 公開(D1 作成 → `wrangler.jsonc` の database_id を差し替え → routes に `gomoku.hasu-labs.com` → secret 3つ(`GATE_PASSPHRASE`・`SESSION_SECRET`・`ADMIN_PASSWORD`)を設定 → `npm run db:remote` → `npm run deploy`)
+- 次: 本人がスマホで実際に友達と遊んで見た目・使い心地を確認。直すところがあれば `codex/<作業名>` で直して `npm run deploy`。本番の合言葉は手元の `.prod.vars`(Git 対象外)にだけある。
+- 公開済みの設定: D1 `gomoku`(id は `wrangler.jsonc`)、独自ドメインのみ(workers.dev・プレビュー URL は切ってある)。hasu-labs.com 側の Web Analytics が差し込むスクリプトは CSP で止まる(実害なし)
 - 既知の割り切り: 名前だけのアカウントなので本人確認はなく、合言葉を知っている人どうしは信頼する前提(他人の名前で対局を始める・同じ端末の対局を記録することはできる)。ただしオンラインで既に座っている席は、座った端末の鍵がないと取れない。水増し対策として、投了・時間切れは6手目以降だけ記録し、同じ端末の記録は接続元ごとに10分20回まで
 - 席の鍵はその端末の localStorage にあるので、対局中に別の端末へ移ると同じ席には戻れない(観戦はできる。3分たつと中止)

@@ -21,7 +21,7 @@
 - 管理者: secret `ADMIN_PASSWORD` を `/api/admin/login` で確かめ、合言葉とは別の署名付き Cookie(`gomoku_admin`、Path=/api/admin・SameSite=Strict・ブラウザを閉じるまで、長くても2時間)。削除は論理削除(`players.deleted_at`、対局記録の相手名は残す)。統合は対局を付け替えて戦績とレート(1500+増減の合計)を数え直す
 - D1 の変更は新しいマイグレーションで(`0002_features.sql` で時間切れ・設定の列と論理削除を追加。0001 は変えない)。
 - ユウタ演出: `shared/yuta.ts` の `isYuta` が真の名前の手番だけ `<html data-abyss="on">` になり、`src/components/Abyss.tsx`(深海の canvas)と `Kajika.tsx`(自作SVGのニュウドウカジカ)が出る。色は `src/styles.css` の `:root[data-abyss="on"]`。
-- 公開先(予定): `gomoku.hasu-labs.com`(Cloudflare の hasu-labs.com と同じアカウント、`wrangler.jsonc` の routes に custom_domain を足す)。hasu-labs.com 本体(静的サイト)とは別。
+- 公開先: https://gomoku.hasu-labs.com(2026-11-21 公開。Cloudflare の hasu-labs.com と同じアカウント、`wrangler.jsonc` の routes に custom_domain。workers.dev・プレビュー URL は切ってある)。hasu-labs.com 本体(静的サイト)とは別。本番の合言葉は Git 対象外の `.prod.vars` にだけ置く
 
 ## 必要な道具
 
@@ -35,7 +35,7 @@
 - 開発: `npm run dev`(http://localhost:5291 、`.claude/launch.json` の `gomoku-dev`)。`worker/` や `shared/` を変えたのにサーバーの動きが古いままなら、開発サーバーを再起動する
 - 本番形式の確認: `npm run build` → `npm run preview`(http://localhost:5292 、`public/_headers` の CSP も効く)
 - `wrangler.jsonc` を変えたら `npm run types`(`worker/worker-configuration.d.ts` を作り直す)
-- 公開: secret を3つ(`wrangler secret put GATE_PASSPHRASE` / `SESSION_SECRET` / `ADMIN_PASSWORD`)→ `npm run db:remote` → `npm run deploy`(公開は本人の確認をとってから)
+- 公開: `npm run deploy`(secret 3つと D1 は設定済み。新しいマイグレーションを足したら先に `npm run db:remote`。公開は本人の確認をとってから)
 - 手元の確認のコツ: オンライン・観戦・ロビーは内蔵ブラウザのタブを2つ使う(Cookie は共有、sessionStorage はタブごと)。持ち時間を短くすると操作が間に合わず時間切れになりやすい
 
 ## 共有Vault
